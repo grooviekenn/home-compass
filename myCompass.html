@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Home Compass</title>
+</head>
+<body>
+  <h1>Home Compass</h1>
+  <p>Bearing: <span id="bearing">--</span>°</p>
+  <button onclick="getLocation()">Get Bearing</button>
+  <button onclick="connectBluetooth()">Connect to ESP32</button>
+
+  <script>
+    // GOLDEN GATE BRIDGE (for testing)
+    const HOME_LAT = 37.8199;
+    const HOME_LNG = -122.4783;
+
+    let characteristic;
+
+    function getLocation() {
+      navigator.geolocation.getCurrentPosition(position => {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        const bearing = calcBearing(lat, lng, HOME_LAT, HOME_LNG);
+        document.getElementById('bearing').textContent = Math.round(bearing);
+        if (characteristic) sendBearing(Math.round(bearing));
+      });
+    }
+
+    function calcBearing(lat1, lng1, lat2, lng2) {
+      const toRad = d => d * Math.PI / 180;
+      const dLng = toRad(lng2 - lng1);
