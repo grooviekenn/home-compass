@@ -6,8 +6,8 @@
 <body>
   <h1>Home Compass</h1>
   <p>Bearing: <span id="bearing">--</span>°</p>
-  <button onclick="getLocation()">Get Bearing</button>
-  <button onclick="connectBluetooth()">Connect to ESP32</button>
+  <button id="getBearing">Get Bearing</button>
+  <button id="connectBT">Connect to ESP32</button>
 
   <script>
     // GOLDEN GATE BRIDGE (for testing)
@@ -16,16 +16,53 @@
 
     let characteristic;
 
+    document.getElementById('getBearing').addEventListener('click', getLocation);
+    document.getElementById('connectBT').addEventListener('click', connectBluetooth);
+
     function getLocation() {
-      navigator.geolocation.getCurrentPosition(position => {
-        const lat = position.coords.latitude;
-        const lng = position.coords.longitude;
-        const bearing = calcBearing(lat, lng, HOME_LAT, HOME_LNG);
-        document.getElementById('bearing').textContent = Math.round(bearing);
-        if (characteristic) sendBearing(Math.round(bearing));
-      });
+      if (!navigator.geolocation) {
+        alert('Geolocation not supported');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        position => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          const bearing = calcBearing(lat, lng, HOME_LAT, HOME_LNG);
+          document.getElementById('bearing').textContent = Math.round(bearing);
+          if (characteristic) sendBearing(Math.round(bearing));
+        },
+        error => {
+          alert('Location error: ' + error.message);
+        }
+      );
     }
 
     function calcBearing(lat1, lng1, lat2, lng2) {
       const toRad = d => d * Math.PI / 180;
       const dLng = toRad(lng2 - lng1);
+      const lat1r = toRad(lat1);
+      const lat2r = toRad(lat2);
+      const y = Math.sin(dLng) * Math.cos(lat2r);
+      const x = Math.cos(lat1r) * Math.sin(lat2r) -
+                 Math.sin(lat1r) * Math.cos(lat2r) * Math.cos(dLng);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    async function connectBluetooth() {
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [{ services: ['12345678-1234-1234-1234-123456789012'] }]
+      });
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService('12345678-1234-1234-1234-123456789012');
+      characteristic = await service.getCharacteristic('87654321-4321-4321-4321-210987654321');
+      alert('Connected!');
+    }
+
+    function sendBearing(bearing) {
+      const data = new Uint8Array([bearing]);
+      characteristic.writeValue(data);
+    }
+  </script>
+</body>
+</html>
