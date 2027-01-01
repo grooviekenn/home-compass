@@ -9,12 +9,28 @@
   <button id="getBearing">Get Bearing</button>
   <button id="connectBT">Connect to ESP32</button>
 
+  <p>My laptop is facing: <input id="heading" type="number" value="0" min="0" max="359">°
+     (0 = north, 90 = east, 180 = south, 270 = west)</p>
+  <div id="arrow" style="width:200px; font-size:160px; text-align:center; visibility:hidden">&#8593;</div>
+  <p>Up on the screen means straight ahead of you.</p>
+
   <script>
     // GOLDEN GATE BRIDGE (for testing)
     const HOME_LAT = 37.8199;
     const HOME_LNG = -122.4783;
 
     let characteristic;
+    let homeBearing;
+
+    // Arrow = where the bridge is, minus where the laptop is facing
+    function drawArrow() {
+      if (homeBearing === undefined) return;
+      const heading = Number(document.getElementById('heading').value);
+      const arrow = document.getElementById('arrow');
+      arrow.style.transform = `rotate(${homeBearing - heading}deg)`;
+      arrow.style.visibility = 'visible';
+    }
+    document.getElementById('heading').addEventListener('input', drawArrow);
 
     document.getElementById('getBearing').addEventListener('click', getLocation);
     document.getElementById('connectBT').addEventListener('click', connectBluetooth);
@@ -30,6 +46,8 @@
           const lng = position.coords.longitude;
           const bearing = calcBearing(lat, lng, HOME_LAT, HOME_LNG);
           document.getElementById('bearing').textContent = Math.round(bearing);
+          homeBearing = bearing;
+          drawArrow();
           if (characteristic) sendBearing(Math.round(bearing));
         },
         error => {
@@ -60,7 +78,8 @@
     }
 
     function sendBearing(bearing) {
-      const data = new Uint8Array([bearing]);
+      // Send as text ("320"): a single byte can only hold 0 to 255
+      const data = new TextEncoder().encode(String(bearing));
       characteristic.writeValue(data);
     }
   </script>
